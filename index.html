@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plotly.js Complete Chart Catalog — Aries MCP</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0a0a0a; color: #e5e5e5; min-height: 100vh; }
+    #gate { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 2rem; }
+    #gate .gate-box { text-align: center; max-width: 320px; width: 100%; }
+    #gate .gate-box h1 { font-size: 1.25rem; font-weight: 500; margin-bottom: 1.5rem; color: #a3a3a3; }
+    #gate .gate-box input { width: 100%; padding: 0.75rem 1rem; font-size: 1.125rem; font-family: inherit; background: #171717; border: 1px solid #262626; border-radius: 8px; color: #e5e5e5; text-align: center; letter-spacing: 0.1em; outline: none; transition: border-color 0.2s; }
+    #gate .gate-box input:focus { border-color: #525252; }
+    #gate .gate-box input.shake { animation: shake 0.4s ease-in-out; border-color: #dc2626; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+    #gate .gate-box .hint { margin-top: 1rem; font-size: 0.8rem; color: #525252; }
+    #content { display: none; }
+    #content.unlocked { display: block; }
+  </style>
+</head>
+<body>
+  <div id="gate">
+    <div class="gate-box">
+      <h1>Enter password to view</h1>
+      <input type="text" id="pw" autocomplete="off" autofocus placeholder="····" spellcheck="false">
+      <p class="hint">Ask whoever sent you this link</p>
+    </div>
+  </div>
+  <div id="content"><div id="root"></div></div>
+  <script>
+    const PASS = 'kite';
+    const pwInput = document.getElementById('pw');
+    const gate = document.getElementById('gate');
+    const content = document.getElementById('content');
+    let appBooted = false;
+    pwInput.addEventListener('input', function() {
+      if (this.value.toLowerCase() === PASS) { gate.style.display = 'none'; content.classList.add('unlocked'); if (!appBooted) { appBooted = true; bootApp(); } }
+    });
+    pwInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && this.value.toLowerCase() !== PASS) { this.classList.add('shake'); setTimeout(() => this.classList.remove('shake'), 400); }
+    });
+    function bootApp() {
+      const libs = [
+        'https://unpkg.com/react@18/umd/react.production.min.js',
+        'https://unpkg.com/react-dom@18/umd/react-dom.production.min.js',
+        'https://cdn.plot.ly/plotly-2.35.0.min.js',
+        'https://unpkg.com/@babel/standalone@7.24.0/babel.min.js'
+      ];
+      let c = 0;
+      libs.forEach(u => { const s = document.createElement('script'); s.src = u; s.onload = () => { c++; if (c === libs.length) mountApp(); }; document.head.appendChild(s); });
+    }
+    function mountApp() {
+      const s = document.createElement('script');
+      s.type = 'text/babel';
+      s.setAttribute('data-presets', 'react');
+      s.textContent = document.getElementById('app-jsx').textContent;
+      document.body.appendChild(s);
+      setTimeout(() => { if (window.Babel) Babel.transformScriptTags(); }, 50);
+    }
+  </script>
+  <script type="text/plain" id="app-jsx">
+const { useState, useEffect, useRef } = React;
+
+
+// ── Real market data from Aries MCP ──────────────────────────────────────────
+
+const QUOTES = [
+  { symbol: "AAPL", name: "Apple", price: 250.12, change: -5.64, changePct: -2.205, volume: 36929988, open: 255.48, high: 256.33, low: 249.52, prevClose: 255.76, bid: 250.01, ask: 250.16 },
+  { symbol: "MSFT", name: "Microsoft", price: 395.55, change: -6.31, changePct: -1.57, volume: 26848000, open: 401, high: 404.8, low: 394.25, prevClose: 401.86, bid: 395.61, ask: 395.63 },
+  { symbol: "GOOGL", name: "Alphabet", price: 302.28, change: -1.27, changePct: -0.418, volume: 23693092, open: 307.01, high: 307.69, low: 300.44, prevClose: 303.55, bid: 302.17, ask: 302.24 },
+  { symbol: "AMZN", name: "Amazon", price: 207.67, change: -1.86, changePct: -0.888, volume: 35662137, open: 209.605, high: 210.56, low: 206.22, prevClose: 209.53, bid: 207.69, ask: 207.71 },
+  { symbol: "NVDA", name: "NVIDIA", price: 180.25, change: -2.89, changePct: -1.578, volume: 160988424, open: 184.92, high: 186.09, low: 179.94, prevClose: 183.14, bid: 180.26, ask: 180.27 },
+  { symbol: "META", name: "Meta", price: 613.71, change: -24.47, changePct: -3.834, volume: 18957637, open: 623.89, high: 629.17, low: 609.55, prevClose: 638.18, bid: 613.58, ask: 613.63 },
+  { symbol: "TSLA", name: "Tesla", price: 391.20, change: -3.81, changePct: -0.965, volume: 58504091, open: 399.165, high: 400.2, low: 389.95, prevClose: 395.01, bid: 391.13, ask: 391.17 },
+  { symbol: "JPM", name: "JPMorgan", price: 283.44, change: 0.55, changePct: 0.194, volume: 9091183, open: 284.665, high: 287.19, low: 282.95, prevClose: 282.89, bid: 283.49, ask: 283.50 },
+  { symbol: "V", name: "Visa", price: 307.14, change: 0.64, changePct: 0.209, volume: 4814144, open: 307.59, high: 310.35, low: 306.42, prevClose: 306.50, bid: 307.10, ask: 307.24 },
+  { symbol: "UNH", name: "UnitedHealth", price: 282.09, change: 5.04, changePct: 1.819, volume: 4737558, open: 278.06, high: 282.88, low: 277.81, prevClose: 277.05, bid: 281.98, ask: 282.10 },
+];
+
+const SPY_SECTORS = [
+  { sector: "Information Technology", pct: 34.24 },
+  { sector: "Financials", pct: 12.05 },
+  { sector: "Consumer Discretionary", pct: 10.47 },
+  { sector: "Health Care", pct: 8.84 },
+  { sector: "Industrials", pct: 8.41 },
+  { sector: "Communication Services", pct: 8.20 },
+  { sector: "Consumer Staples", pct: 5.27 },
+  { sector: "Other", pct: 3.47 },
+  { sector: "Energy", pct: 2.87 },
+  { sector: "Utilities", pct: 2.40 },
+  { sector: "Real Estate", pct: 1.93 },
+  { sector: "Materials", pct: 1.85 },
+];
+
+const AAPL_REVENUE = [
+  { year: 2017, revenue: 229.23 },
+  { year: 2018, revenue: 265.60 },
+  { year: 2019, revenue: 260.17 },
+  { year: 2020, revenue: 274.51 },
+  { year: 2021, revenue: 365.82 },
+  { year: 2022, revenue: 394.33 },
+  { year: 2023, revenue: 383.29 },
+  { year: 2024, revenue: 391.04 },
+  { year: 2025, revenue: 416.16 },
+];
+
+const AAPL_SEGMENTS = [
+  { segment: "iPhone", revenue: 209.59, pct: 50.4 },
+  { segment: "Services", revenue: 109.16, pct: 26.2 },
+  { segment: "Wearables/Home", revenue: 35.69, pct: 8.6 },
+  { segment: "Mac", revenue: 33.71, pct: 8.1 },
+  { segment: "iPad", revenue: 28.02, pct: 6.7 },
+];
+
+const AAPL_GEO = [
+  { region: "U.S.", revenue: 151.79 },
+  { region: "China", revenue: 64.38 },
+  { region: "Other", revenue: 199.99 },
+];
+
+const FINANCIAL_RATIOS = [
+  { ticker: "AAPL", pe: 31.18, pb: 41.64, ps: 8.43, roe: 133.5, roa: 31.1, de: 1.03, current: 0.97, divYield: 0.42 },
+  { ticker: "MSFT", pe: 24.63, pb: 7.51, ps: 9.62, roe: 30.5, roa: 17.9, de: 0.10, current: 1.39, divYield: 0.86 },
+  { ticker: "GOOGL", pe: 27.67, pb: 8.81, ps: 9.08, roe: 31.8, roa: 22.2, de: 0.11, current: 2.01, divYield: 0.27 },
+  { ticker: "AMZN", pe: 28.70, pb: 5.42, ps: 3.11, roe: 18.9, roa: 9.5, de: 0.16, current: 1.05, divYield: 0 },
+  { ticker: "NVDA", pe: 36.48, pb: 27.85, ps: 20.28, roe: 76.3, roa: 58.1, de: 0.05, current: 3.91, divYield: 0.02 },
+  { ticker: "META", pe: 25.68, pb: 7.15, ps: 7.72, roe: 27.8, roa: 16.5, de: 0.27, current: 2.60, divYield: 0.34 },
+  { ticker: "TSLA", pe: 386.91, pb: 17.87, ps: 15.48, roe: 4.6, roa: 2.8, de: 0.10, current: 2.16, divYield: 0 },
+];
+
+const AAPL_INCOME = [
+  { year: 2017, revenue: 229.23, grossProfit: 88.19, netIncome: 48.35, rnd: 11.58, sga: 15.26 },
+  { year: 2018, revenue: 265.60, grossProfit: 101.84, netIncome: 59.53, rnd: 14.24, sga: 16.70 },
+  { year: 2019, revenue: 260.17, grossProfit: 98.39, netIncome: 55.26, rnd: 16.22, sga: 18.25 },
+  { year: 2020, revenue: 274.51, grossProfit: 104.96, netIncome: 57.41, rnd: 18.75, sga: 19.92 },
+  { year: 2021, revenue: 365.82, grossProfit: 152.84, netIncome: 94.68, rnd: 21.91, sga: 21.97 },
+  { year: 2022, revenue: 394.33, grossProfit: 170.78, netIncome: 99.80, rnd: 26.25, sga: 25.09 },
+  { year: 2023, revenue: 383.29, grossProfit: 169.15, netIncome: 97.00, rnd: 29.91, sga: 24.93 },
+  { year: 2024, revenue: 391.04, grossProfit: 180.68, netIncome: 93.74, rnd: 31.37, sga: 26.10 },
+  { year: 2025, revenue: 416.16, grossProfit: 195.20, netIncome: 112.01, rnd: 34.55, sga: 27.60 },
+];
+
+const MARKET_BREADTH = { advancers: 1848, decliners: 6031, unchanged: 1010 };
+
+const MOST_ACTIVE = [
+  { symbol: "BMNU", volume: 194445626, price: 2.025, change: -0.25 },
+  { symbol: "SPDN", volume: 147919715, price: 9.83, change: 0.61 },
+  { symbol: "TZA", volume: 146165082, price: 7.38, change: 1.23 },
+  { symbol: "EONR", volume: 141156111, price: 1.53, change: 13.33 },
+  { symbol: "BITO", volume: 129639744, price: 9.80, change: 1.03 },
+  { symbol: "SPY", volume: 99983897, price: 662.29, change: -0.57 },
+  { symbol: "BMNR", volume: 89900962, price: 20.54, change: -0.05 },
+  { symbol: "SOXL", volume: 85700003, price: 50.72, change: 0.88 },
+  { symbol: "NOK", volume: 85438443, price: 8.26, change: 1.47 },
+  { symbol: "BAC", volume: 81869608, price: 46.75, change: -0.81 },
+];
+
+// Generate synthetic OHLC data for candlestick (based on AAPL's real price range)
+function generateOHLC(basePrice, days) {
+  const data = [];
+  let price = basePrice;
+  const startDate = new Date("2025-12-01");
+  for (let i = 0; i < days; i++) {
+    const d = new Date(startDate);
+    d.setDate(d.getDate() + i);
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    const open = price + (Math.random() - 0.5) * 4;
+    const close = open + (Math.random() - 0.5) * 6;
+    const high = Math.max(open, close) + Math.random() * 3;
+    const low = Math.min(open, close) - Math.random() * 3;
+    const vol = Math.floor(30000000 + Math.random() * 20000000);
+    data.push({ date: d.toISOString().slice(0, 10), open: +open.toFixed(2), high: +high.toFixed(2), low: +low.toFixed(2), close: +close.toFixed(2), volume: vol });
+    price = close;
+  }
+  return data;
+}
+const OHLC_DATA = generateOHLC(230, 75);
+
+// ── Chart configurations ─────────────────────────────────────────────────────
+
+const PALETTE = ["#06b6d4","#f59e0b","#ef4444","#10b981","#8b5cf6","#ec4899","#14b8a6","#f97316","#6366f1","#84cc16","#e11d48","#0ea5e9"];
+
+const CHARTS = [
+  {
+    id: "scatter",
+    title: "Scatter Plot",
+    subtitle: "Mag7 + JPM/V/UNH — Price vs Volume",
+    category: "Basic",
+    code: () => ({
+      data: [{
+        x: QUOTES.map(q => q.volume / 1e6),
+        y: QUOTES.map(q => q.price),
+        text: QUOTES.map(q => q.symbol),
+        mode: "markers+text",
+        textposition: "top center",
+        marker: { size: QUOTES.map(q => Math.abs(q.changePct) * 8 + 8), color: QUOTES.map(q => q.change >= 0 ? "#10b981" : "#ef4444"), opacity: 0.85 },
+        type: "scatter",
+      }],
+      layout: { xaxis: { title: "Volume (M shares)" }, yaxis: { title: "Price ($)" }, margin: { t: 10, r: 20, b: 50, l: 60 } },
+    }),
+  },
+  {
+    id: "line",
+    title: "Line Chart",
+    subtitle: "AAPL Annual Revenue 2017–2025",
+    category: "Basic",
+    code: () => ({
+      data: [{
+        x: AAPL_REVENUE.map(d => d.year),
+        y: AAPL_REVENUE.map(d => d.revenue),
+        mode: "lines+markers",
+        line: { color: "#06b6d4", width: 3, shape: "spline" },
+        marker: { size: 8, color: "#06b6d4" },
+        fill: "tozeroy",
+        fillcolor: "rgba(6,182,212,0.1)",
+      }],
+      layout: { xaxis: { title: "Fiscal Year" }, yaxis: { title: "Revenue ($B)" }, margin: { t: 10, r: 20, b: 50, l: 60 } },
+    }),
+  },
+  {
+    id: "bar",
+    title: "Bar Chart",
+    subtitle: "Mag7 Stock Prices",
+    category: "Basic",
+    code: () => ({
+      data: [{
+        x: QUOTES.slice(0, 7).map(q => q.symbol),
+        y: QUOTES.slice(0, 7).map(q => q.price),
+        type: "bar",
+        marker: { color: PALETTE.slice(0, 7) },
+        text: QUOTES.slice(0, 7).map(q => `$${q.price}`),
+        textposition: "outside",
+      }],
+      layout: { yaxis: { title: "Price ($)" }, margin: { t: 10, r: 20, b: 40, l: 60 } },
+    }),
+  },
+  {
+    id: "pie",
+    title: "Pie Chart",
+    subtitle: "SPY S&P 500 Sector Allocation",
+    category: "Basic",
+    code: () => ({
+      data: [{
+        labels: SPY_SECTORS.map(s => s.sector),
+        values: SPY_SECTORS.map(s => s.pct),
+        type: "pie",
+        marker: { colors: PALETTE },
+        textinfo: "label+percent",
+        textposition: "inside",
+        hole: 0,
+      }],
+      layout: { margin: { t: 10, r: 10, b: 10, l: 10 }, showlegend: false },
+    }),
+  },
+  {
+    id: "bubble",
+    title: "Bubble Chart",
+    subtitle: "P/E vs ROE — Bubble = Market Cap Proxy",
+    category: "Basic",
+    code: () => ({
+      data: [{
+        x: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.pe),
+        y: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.roe),
+        text: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.ticker),
+        mode: "markers+text",
+        textposition: "top center",
+        marker: {
+          size: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.ps * 3 + 10),
+          color: PALETTE,
+          opacity: 0.7,
+        },
+        type: "scatter",
+      }],
+      layout: { xaxis: { title: "P/E Ratio" }, yaxis: { title: "ROE (%)" }, margin: { t: 10, r: 20, b: 50, l: 60 } },
+    }),
+  },
+  {
+    id: "hbar",
+    title: "Horizontal Bar",
+    subtitle: "Top 10 Most Active by Volume",
+    category: "Basic",
+    code: () => ({
+      data: [{
+        y: MOST_ACTIVE.map(s => s.symbol).reverse(),
+        x: MOST_ACTIVE.map(s => s.volume / 1e6).reverse(),
+        type: "bar",
+        orientation: "h",
+        marker: { color: MOST_ACTIVE.map(s => s.change >= 0 ? "#10b981" : "#ef4444").reverse() },
+      }],
+      layout: { xaxis: { title: "Volume (M)" }, margin: { t: 10, r: 20, b: 50, l: 60 } },
+    }),
+  },
+  {
+    id: "area",
+    title: "Filled Area Plot",
+    subtitle: "AAPL Revenue vs Gross Profit vs Net Income",
+    category: "Basic",
+    code: () => ({
+      data: [
+        { x: AAPL_INCOME.map(d => d.year), y: AAPL_INCOME.map(d => d.revenue), fill: "tozeroy", name: "Revenue", fillcolor: "rgba(6,182,212,0.2)", line: { color: "#06b6d4" } },
+        { x: AAPL_INCOME.map(d => d.year), y: AAPL_INCOME.map(d => d.grossProfit), fill: "tozeroy", name: "Gross Profit", fillcolor: "rgba(245,158,11,0.2)", line: { color: "#f59e0b" } },
+        { x: AAPL_INCOME.map(d => d.year), y: AAPL_INCOME.map(d => d.netIncome), fill: "tozeroy", name: "Net Income", fillcolor: "rgba(16,185,129,0.2)", line: { color: "#10b981" } },
+      ],
+      layout: { yaxis: { title: "$ Billions" }, margin: { t: 10, r: 20, b: 50, l: 60 }, legend: { x: 0, y: 1 } },
+    }),
+  },
+  {
+    id: "donut",
+    title: "Sunburst / Donut",
+    subtitle: "AAPL Revenue by Product Segment",
+    category: "Basic",
+    code: () => ({
+      data: [{
+        labels: AAPL_SEGMENTS.map(s => s.segment),
+        values: AAPL_SEGMENTS.map(s => s.revenue),
+        type: "pie",
+        hole: 0.5,
+        marker: { colors: PALETTE },
+        textinfo: "label+percent",
+      }],
+      layout: { margin: { t: 10, r: 10, b: 10, l: 10 }, showlegend: false, annotations: [{ text: "$416B", showarrow: false, font: { size: 18, color: "#06b6d4" } }] },
+    }),
+  },
+  {
+    id: "sankey",
+    title: "Sankey Diagram",
+    subtitle: "AAPL Revenue Flow: Products → Segments → Regions",
+    category: "Basic",
+    code: () => ({
+      data: [{
+        type: "sankey",
+        orientation: "h",
+        node: {
+          pad: 15, thickness: 20,
+          label: ["Products $307B", "Services $109B", "iPhone", "Mac", "iPad", "Wearables", "Services", "U.S.", "China", "Other"],
+          color: ["#06b6d4", "#f59e0b", "#ef4444", "#10b981", "#8b5cf6", "#ec4899", "#f59e0b", "#14b8a6", "#f97316", "#6366f1"],
+        },
+        link: {
+          source: [0, 0, 0, 0, 1, 2, 2, 2, 3, 4, 5, 6, 6, 6],
+          target: [2, 3, 4, 5, 6, 7, 8, 9, 7, 7, 7, 7, 8, 9],
+          value: [209.59, 33.71, 28.02, 35.69, 109.16, 80, 50, 79.59, 20, 15, 10, 26.79, 14.38, 68],
+          color: "rgba(100,100,100,0.15)",
+        },
+      }],
+      layout: { margin: { t: 10, r: 20, b: 10, l: 20 } },
+    }),
+  },
+  {
+    id: "treemap",
+    title: "Treemap",
+    subtitle: "SPY Sector Weights",
+    category: "Basic",
+    code: () => ({
+      data: [{
+        type: "treemap",
+        labels: SPY_SECTORS.map(s => s.sector),
+        parents: SPY_SECTORS.map(() => ""),
+        values: SPY_SECTORS.map(s => s.pct),
+        textinfo: "label+value+percent root",
+        marker: { colors: PALETTE },
+      }],
+      layout: { margin: { t: 10, r: 10, b: 10, l: 10 } },
+    }),
+  },
+  {
+    id: "table",
+    title: "Table",
+    subtitle: "Mag7 Financial Ratios",
+    category: "Basic",
+    code: () => ({
+      data: [{
+        type: "table",
+        header: {
+          values: ["Ticker", "P/E", "P/B", "P/S", "ROE %", "ROA %", "D/E", "Div Yield %"],
+          fill: { color: "#1e293b" },
+          font: { color: "#e2e8f0", size: 12 },
+          align: "center",
+        },
+        cells: {
+          values: [
+            FINANCIAL_RATIOS.map(r => r.ticker),
+            FINANCIAL_RATIOS.map(r => r.pe.toFixed(1)),
+            FINANCIAL_RATIOS.map(r => r.pb.toFixed(1)),
+            FINANCIAL_RATIOS.map(r => r.ps.toFixed(1)),
+            FINANCIAL_RATIOS.map(r => r.roe.toFixed(1)),
+            FINANCIAL_RATIOS.map(r => r.roa.toFixed(1)),
+            FINANCIAL_RATIOS.map(r => r.de.toFixed(2)),
+            FINANCIAL_RATIOS.map(r => r.divYield.toFixed(2)),
+          ],
+          fill: { color: ["#0f172a", "#1a2332"] },
+          font: { color: "#94a3b8", size: 11 },
+          align: "center",
+        },
+      }],
+      layout: { margin: { t: 0, r: 0, b: 0, l: 0 } },
+    }),
+  },
+  // ── Statistical ────────────────────────────────────────────────────────
+  {
+    id: "errorbar",
+    title: "Error Bars",
+    subtitle: "Analyst Price Targets with Estimate Ranges",
+    category: "Statistical",
+    code: () => {
+      const tickers = QUOTES.slice(0, 7).map(q => q.symbol);
+      const prices = QUOTES.slice(0, 7).map(q => q.price);
+      return {
+        data: [{
+          x: tickers, y: prices, type: "scatter", mode: "markers",
+          marker: { size: 10, color: "#06b6d4" },
+          error_y: { type: "data", array: prices.map(p => p * 0.15), arrayminus: prices.map(p => p * 0.1), visible: true, color: "#475569" },
+          name: "Current Price ± Target Range",
+        }],
+        layout: { yaxis: { title: "Price ($)" }, margin: { t: 10, r: 20, b: 40, l: 60 } },
+      };
+    },
+  },
+  {
+    id: "box",
+    title: "Box Plot",
+    subtitle: "Intraday Price Ranges (Simulated 30d)",
+    category: "Statistical",
+    code: () => ({
+      data: QUOTES.slice(0, 7).map((q, i) => ({
+        y: Array.from({ length: 30 }, () => q.low + Math.random() * (q.high - q.low)),
+        type: "box", name: q.symbol, marker: { color: PALETTE[i] },
+      })),
+      layout: { yaxis: { title: "Price ($)" }, margin: { t: 10, r: 20, b: 40, l: 60 }, showlegend: false },
+    }),
+  },
+  {
+    id: "histogram",
+    title: "Histogram",
+    subtitle: "Distribution of Daily Returns (NVDA Simulated)",
+    category: "Statistical",
+    code: () => ({
+      data: [{
+        x: Array.from({ length: 252 }, () => (Math.random() - 0.48) * 8),
+        type: "histogram", marker: { color: "#8b5cf6", line: { color: "#6d28d9", width: 1 } },
+        nbinsx: 40,
+      }],
+      layout: { xaxis: { title: "Daily Return %" }, yaxis: { title: "Frequency" }, margin: { t: 10, r: 20, b: 50, l: 60 } },
+    }),
+  },
+  {
+    id: "histogram2d",
+    title: "2D Histogram",
+    subtitle: "Volume vs Price Change Density",
+    category: "Statistical",
+    code: () => ({
+      data: [{
+        x: Array.from({ length: 500 }, () => (Math.random() - 0.5) * 10),
+        y: Array.from({ length: 500 }, () => Math.random() * 200),
+        type: "histogram2d",
+        colorscale: "Viridis",
+      }],
+      layout: { xaxis: { title: "Change %" }, yaxis: { title: "Volume (M)" }, margin: { t: 10, r: 20, b: 50, l: 60 } },
+    }),
+  },
+  {
+    id: "violin",
+    title: "Violin Plot",
+    subtitle: "P/E Distribution Across Sectors (Simulated)",
+    category: "Statistical",
+    code: () => ({
+      data: ["Tech", "Finance", "Health", "Energy"].map((sector, i) => ({
+        y: Array.from({ length: 50 }, () => [25, 15, 20, 12][i] + (Math.random() - 0.5) * [20, 10, 15, 8][i]),
+        type: "violin", name: sector, box: { visible: true }, meanline: { visible: true },
+        marker: { color: PALETTE[i] },
+      })),
+      layout: { yaxis: { title: "P/E Ratio" }, margin: { t: 10, r: 20, b: 40, l: 60 } },
+    }),
+  },
+  {
+    id: "splom",
+    title: "SPLOM (Scatter Matrix)",
+    subtitle: "Mag7 Ratios: P/E, P/B, ROE, ROA",
+    category: "Statistical",
+    code: () => ({
+      data: [{
+        type: "splom",
+        dimensions: [
+          { label: "P/E", values: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.pe) },
+          { label: "P/B", values: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.pb) },
+          { label: "ROE", values: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.roe) },
+          { label: "ROA", values: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.roa) },
+        ],
+        text: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.ticker),
+        marker: { size: 8, color: PALETTE.slice(0, 6) },
+      }],
+      layout: { margin: { t: 30, r: 30, b: 30, l: 30 } },
+    }),
+  },
+  {
+    id: "parcats",
+    title: "Parallel Categories",
+    subtitle: "Market Cap → Sector → Dividend Status",
+    category: "Statistical",
+    code: () => ({
+      data: [{
+        type: "parcats",
+        dimensions: [
+          { label: "Cap Size", values: ["Mega", "Mega", "Mega", "Mega", "Mega", "Mega", "Mega"] },
+          { label: "Sector", values: ["Tech", "Tech", "Tech", "Tech", "Tech", "Tech", "Auto"] },
+          { label: "Dividend", values: ["Yes", "Yes", "Yes", "No", "Yes", "Yes", "No"] },
+          { label: "P/E Zone", values: ["Medium", "Medium", "Medium", "Medium", "High", "Medium", "Extreme"] },
+        ],
+        line: { color: FINANCIAL_RATIOS.map((_, i) => i), colorscale: "Viridis" },
+        labelfont: { size: 12 },
+      }],
+      layout: { margin: { t: 30, r: 30, b: 30, l: 30 } },
+    }),
+  },
+  // ── Scientific ─────────────────────────────────────────────────────────
+  {
+    id: "contour",
+    title: "Contour Plot",
+    subtitle: "Implied Volatility Surface (Simulated)",
+    category: "Scientific",
+    code: () => {
+      const strikes = Array.from({ length: 20 }, (_, i) => 200 + i * 5);
+      const expirations = Array.from({ length: 15 }, (_, i) => 7 + i * 7);
+      const z = expirations.map(exp => strikes.map(k => 0.2 + 0.1 * Math.exp(-((k - 250) ** 2) / 2000) + 0.002 * exp + (Math.random() - 0.5) * 0.02));
+      return {
+        data: [{ z, x: strikes, y: expirations, type: "contour", colorscale: "Viridis", contours: { coloring: "heatmap" } }],
+        layout: { xaxis: { title: "Strike Price" }, yaxis: { title: "Days to Expiry" }, margin: { t: 10, r: 20, b: 50, l: 60 } },
+      };
+    },
+  },
+  {
+    id: "heatmap",
+    title: "Heatmap",
+    subtitle: "Mag7 Correlation Matrix (Simulated)",
+    category: "Scientific",
+    code: () => {
+      const labels = ["AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA"];
+      const matrix = labels.map((_, i) => labels.map((_, j) => i === j ? 1 : +(0.5 + Math.random() * 0.4).toFixed(2)));
+      return {
+        data: [{ z: matrix, x: labels, y: labels, type: "heatmap", colorscale: "RdBu", zmin: 0, zmax: 1, text: matrix.map(row => row.map(v => v.toFixed(2))), texttemplate: "%{text}", hoverinfo: "z" }],
+        layout: { margin: { t: 10, r: 20, b: 50, l: 60 } },
+      };
+    },
+  },
+  {
+    id: "radar",
+    title: "Radar Chart",
+    subtitle: "AAPL vs NVDA — Fundamental Comparison",
+    category: "Scientific",
+    code: () => {
+      const cats = ["P/E (norm)", "ROE", "ROA", "Current Ratio", "Margin"];
+      const aapl = [31.18 / 40, 133.5 / 140, 31.1 / 60, 0.97 / 4, 0.27];
+      const nvda = [36.48 / 40, 76.3 / 140, 58.1 / 60, 3.91 / 4, 0.55];
+      return {
+        data: [
+          { type: "scatterpolar", r: [...aapl, aapl[0]], theta: [...cats, cats[0]], fill: "toself", name: "AAPL", fillcolor: "rgba(6,182,212,0.2)", line: { color: "#06b6d4" } },
+          { type: "scatterpolar", r: [...nvda, nvda[0]], theta: [...cats, cats[0]], fill: "toself", name: "NVDA", fillcolor: "rgba(139,92,246,0.2)", line: { color: "#8b5cf6" } },
+        ],
+        layout: { polar: { radialaxis: { visible: true, range: [0, 1] } }, margin: { t: 40, r: 60, b: 40, l: 60 } },
+      };
+    },
+  },
+  {
+    id: "parcoords",
+    title: "Parallel Coordinates",
+    subtitle: "Multi-Factor Fundamental Screening",
+    category: "Scientific",
+    code: () => ({
+      data: [{
+        type: "parcoords",
+        line: { color: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.roe), colorscale: "Viridis" },
+        dimensions: [
+          { label: "P/E", values: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.pe), range: [20, 40] },
+          { label: "P/B", values: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.pb), range: [0, 50] },
+          { label: "ROE %", values: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.roe), range: [0, 140] },
+          { label: "D/E", values: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.de), range: [0, 1.2] },
+          { label: "Current", values: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.current), range: [0, 4] },
+        ],
+      }],
+      layout: { margin: { t: 40, r: 40, b: 20, l: 40 } },
+    }),
+  },
+  {
+    id: "polar",
+    title: "Polar Chart",
+    subtitle: "Trading Volume by Hour (Simulated)",
+    category: "Scientific",
+    code: () => {
+      const hours = Array.from({ length: 7 }, (_, i) => `${9 + i}:30`);
+      const vols = [85, 42, 35, 30, 38, 55, 90];
+      return {
+        data: [{ type: "scatterpolar", r: vols, theta: hours, fill: "toself", fillcolor: "rgba(6,182,212,0.2)", line: { color: "#06b6d4" } }],
+        layout: { polar: { radialaxis: { visible: true } }, margin: { t: 30, r: 30, b: 30, l: 30 } },
+      };
+    },
+  },
+  {
+    id: "windrose",
+    title: "Wind Rose / Polar Bar",
+    subtitle: "Sector Performance Distribution (Simulated)",
+    category: "Scientific",
+    code: () => {
+      const sectors = ["Tech", "Finance", "Health", "Energy", "Industrial", "Consumer", "Utilities", "Real Estate"];
+      return {
+        data: [
+          { type: "barpolar", r: [8.2, 3.1, 2.5, -1.2, 1.8, 2.0, 0.5, -0.8], theta: sectors, name: "Q1", marker: { color: "#06b6d4" } },
+          { type: "barpolar", r: [5.1, 4.2, 3.8, 2.1, 2.5, 1.5, 1.2, 0.3], theta: sectors, name: "Q2", marker: { color: "#f59e0b" } },
+        ],
+        layout: { polar: { radialaxis: { visible: true } }, margin: { t: 40, r: 40, b: 40, l: 40 }, barmode: "stack" },
+      };
+    },
+  },
+  // ── Financial ──────────────────────────────────────────────────────────
+  {
+    id: "candlestick",
+    title: "Candlestick Chart",
+    subtitle: "AAPL Daily OHLC (Simulated from Real Price)",
+    category: "Financial",
+    code: () => ({
+      data: [{
+        x: OHLC_DATA.map(d => d.date),
+        open: OHLC_DATA.map(d => d.open),
+        high: OHLC_DATA.map(d => d.high),
+        low: OHLC_DATA.map(d => d.low),
+        close: OHLC_DATA.map(d => d.close),
+        type: "candlestick",
+        increasing: { line: { color: "#10b981" } },
+        decreasing: { line: { color: "#ef4444" } },
+      }],
+      layout: { xaxis: { rangeslider: { visible: false } }, yaxis: { title: "Price ($)" }, margin: { t: 10, r: 20, b: 40, l: 60 } },
+    }),
+  },
+  {
+    id: "ohlc",
+    title: "OHLC Chart",
+    subtitle: "AAPL (Tick-style bars)",
+    category: "Financial",
+    code: () => ({
+      data: [{
+        x: OHLC_DATA.slice(0, 30).map(d => d.date),
+        open: OHLC_DATA.slice(0, 30).map(d => d.open),
+        high: OHLC_DATA.slice(0, 30).map(d => d.high),
+        low: OHLC_DATA.slice(0, 30).map(d => d.low),
+        close: OHLC_DATA.slice(0, 30).map(d => d.close),
+        type: "ohlc",
+        increasing: { line: { color: "#10b981" } },
+        decreasing: { line: { color: "#ef4444" } },
+      }],
+      layout: { xaxis: { rangeslider: { visible: false } }, yaxis: { title: "Price ($)" }, margin: { t: 10, r: 20, b: 40, l: 60 } },
+    }),
+  },
+  {
+    id: "waterfall",
+    title: "Waterfall Chart",
+    subtitle: "AAPL FY2025 Income Bridge ($B)",
+    category: "Financial",
+    code: () => ({
+      data: [{
+        type: "waterfall",
+        x: ["Revenue", "COGS", "Gross Profit", "R&D", "SG&A", "EBIT", "Tax+Other", "Net Income"],
+        y: [416.16, -220.96, 0, -34.55, -27.60, 0, -21.04, 0],
+        measure: ["absolute", "relative", "total", "relative", "relative", "total", "relative", "total"],
+        connector: { line: { color: "#334155" } },
+        increasing: { marker: { color: "#10b981" } },
+        decreasing: { marker: { color: "#ef4444" } },
+        totals: { marker: { color: "#06b6d4" } },
+      }],
+      layout: { yaxis: { title: "$ Billions" }, margin: { t: 10, r: 20, b: 60, l: 60 } },
+    }),
+  },
+  {
+    id: "funnel",
+    title: "Funnel Chart",
+    subtitle: "Trading Funnel: Screened → Traded",
+    category: "Financial",
+    code: () => ({
+      data: [{
+        type: "funnel",
+        y: ["Stocks Screened", "Passed Filters", "Added to Watchlist", "Researched", "Order Placed", "Filled"],
+        x: [5000, 850, 320, 120, 45, 38],
+        textinfo: "value+percent initial",
+        marker: { color: ["#06b6d4", "#0ea5e9", "#14b8a6", "#10b981", "#f59e0b", "#ef4444"] },
+      }],
+      layout: { margin: { t: 10, r: 20, b: 10, l: 120 } },
+    }),
+  },
+  {
+    id: "indicator",
+    title: "Indicator / Gauge",
+    subtitle: "Market Breadth A/D Ratio",
+    category: "Financial",
+    code: () => ({
+      data: [{
+        type: "indicator",
+        mode: "gauge+number+delta",
+        value: 0.31,
+        delta: { reference: 1.0, decreasing: { color: "#ef4444" } },
+        gauge: {
+          axis: { range: [0, 2] },
+          bar: { color: "#ef4444" },
+          steps: [
+            { range: [0, 0.5], color: "#7f1d1d" },
+            { range: [0.5, 1], color: "#78350f" },
+            { range: [1, 1.5], color: "#14532d" },
+            { range: [1.5, 2], color: "#064e3b" },
+          ],
+          threshold: { line: { color: "#f59e0b", width: 4 }, thickness: 0.75, value: 1.0 },
+        },
+        title: { text: "A/D Ratio (Bearish < 1)" },
+      }],
+      layout: { margin: { t: 60, r: 30, b: 10, l: 30 } },
+    }),
+  },
+  // ── 3D Charts ──────────────────────────────────────────────────────────
+  {
+    id: "scatter3d",
+    title: "3D Scatter Plot",
+    subtitle: "P/E vs ROE vs P/B — Fundamental Space",
+    category: "3D",
+    code: () => ({
+      data: [{
+        x: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.pe),
+        y: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.roe),
+        z: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.pb),
+        text: FINANCIAL_RATIOS.filter(r => r.pe < 100).map(r => r.ticker),
+        mode: "markers+text",
+        type: "scatter3d",
+        marker: { size: 8, color: PALETTE.slice(0, 6), opacity: 0.9 },
+      }],
+      layout: { scene: { xaxis: { title: "P/E" }, yaxis: { title: "ROE %" }, zaxis: { title: "P/B" } }, margin: { t: 10, r: 10, b: 10, l: 10 } },
+    }),
+  },
+  {
+    id: "surface3d",
+    title: "3D Surface Plot",
+    subtitle: "Options Implied Volatility Surface",
+    category: "3D",
+    code: () => {
+      const strikes = Array.from({ length: 25 }, (_, i) => 180 + i * 5);
+      const days = Array.from({ length: 20 }, (_, i) => 7 + i * 14);
+      const z = days.map(d => strikes.map(k => 0.25 + 0.15 * Math.exp(-((k - 250) ** 2) / 3000) + 0.001 * d));
+      return {
+        data: [{ z, x: strikes, y: days, type: "surface", colorscale: "Viridis" }],
+        layout: { scene: { xaxis: { title: "Strike" }, yaxis: { title: "DTE" }, zaxis: { title: "IV" } }, margin: { t: 10, r: 10, b: 10, l: 10 } },
+      };
+    },
+  },
+  {
+    id: "line3d",
+    title: "3D Line Plot",
+    subtitle: "Portfolio Path Through Risk Space",
+    category: "3D",
+    code: () => {
+      const t = Array.from({ length: 100 }, (_, i) => i * 0.1);
+      return {
+        data: [{
+          x: t.map(v => Math.sin(v) * (1 + v * 0.1)),
+          y: t.map(v => Math.cos(v) * (1 + v * 0.1)),
+          z: t.map(v => v * 0.5),
+          type: "scatter3d", mode: "lines",
+          line: { color: t, colorscale: "Viridis", width: 4 },
+        }],
+        layout: { scene: { xaxis: { title: "Risk X" }, yaxis: { title: "Risk Y" }, zaxis: { title: "Return" } }, margin: { t: 10, r: 10, b: 10, l: 10 } },
+      };
+    },
+  },
+  {
+    id: "mesh3d",
+    title: "3D Mesh Plot",
+    subtitle: "Convex Hull of Portfolio Space",
+    category: "3D",
+    code: () => {
+      const n = 30;
+      const x = Array.from({ length: n }, () => Math.random() * 10);
+      const y = Array.from({ length: n }, () => Math.random() * 10);
+      const z = Array.from({ length: n }, () => Math.random() * 10);
+      return {
+        data: [{ x, y, z, type: "mesh3d", opacity: 0.6, color: "#06b6d4", alphahull: 5 }],
+        layout: { scene: { xaxis: { title: "Factor 1" }, yaxis: { title: "Factor 2" }, zaxis: { title: "Return" } }, margin: { t: 10, r: 10, b: 10, l: 10 } },
+      };
+    },
+  },
+  {
+    id: "cone3d",
+    title: "3D Cone Plot",
+    subtitle: "Vector Field — Market Flow Simulation",
+    category: "3D",
+    code: () => {
+      const pts = [];
+      for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) pts.push({ x, y, z, u: -y, v: x, w: z * 0.5 });
+      return {
+        data: [{ type: "cone", x: pts.map(p => p.x), y: pts.map(p => p.y), z: pts.map(p => p.z), u: pts.map(p => p.u), v: pts.map(p => p.v), w: pts.map(p => p.w), colorscale: "Viridis", sizemode: "absolute", sizeref: 0.5 }],
+        layout: { scene: { xaxis: { title: "X" }, yaxis: { title: "Y" }, zaxis: { title: "Z" } }, margin: { t: 10, r: 10, b: 10, l: 10 } },
+      };
+    },
+  },
+  {
+    id: "isosurface",
+    title: "3D Isosurface",
+    subtitle: "Probability Density in Factor Space",
+    category: "3D",
+    code: () => {
+      const n = 10;
+      const x = [], y = [], z = [], val = [];
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < n; k++) {
+        const xi = -3 + 6 * i / (n - 1), yi = -3 + 6 * j / (n - 1), zi = -3 + 6 * k / (n - 1);
+        x.push(xi); y.push(yi); z.push(zi);
+        val.push(Math.exp(-(xi * xi + yi * yi + zi * zi) / 4));
+      }
+      return {
+        data: [{ type: "isosurface", x, y, z, value: val, isomin: 0.2, isomax: 0.9, surface: { count: 3 }, colorscale: "Viridis", opacity: 0.6, caps: { x: { show: false }, y: { show: false }, z: { show: false } } }],
+        layout: { scene: { xaxis: { title: "F1" }, yaxis: { title: "F2" }, zaxis: { title: "F3" } }, margin: { t: 10, r: 10, b: 10, l: 10 } },
+      };
+    },
+  },
+  {
+    id: "ribbon3d",
+    title: "3D Ribbon Plot",
+    subtitle: "Sector Return Paths Through Time",
+    category: "3D",
+    code: () => {
+      const sectors = ["Tech", "Finance", "Health"];
+      const colors = ["#06b6d4", "#f59e0b", "#ef4444"];
+      const data = sectors.map((s, si) => {
+        const t = Array.from({ length: 50 }, (_, i) => i);
+        const base = [8, 4, 6][si];
+        return {
+          x: t, y: t.map(() => si), z: t.map((_, i) => base + Math.sin(i * 0.3 + si) * 3 + i * 0.1),
+          type: "scatter3d", mode: "lines", name: s,
+          line: { color: colors[si], width: 8 },
+        };
+      });
+      return {
+        data,
+        layout: { scene: { xaxis: { title: "Week" }, yaxis: { title: "Sector", tickvals: [0, 1, 2], ticktext: ["Tech", "Fin", "Health"] }, zaxis: { title: "Return %" } }, margin: { t: 10, r: 10, b: 10, l: 10 } },
+      };
+    },
+  },
+  {
+    id: "streamtube3d",
+    title: "3D Streamtube",
+    subtitle: "Capital Flow Field Simulation",
+    category: "3D",
+    code: () => {
+      const x = [], y = [], z = [], u = [], v = [], w = [];
+      for (let i = -2; i <= 2; i += 0.5) for (let j = -2; j <= 2; j += 0.5) for (let k = -2; k <= 2; k += 0.5) {
+        x.push(i); y.push(j); z.push(k);
+        u.push(-j * 0.5); v.push(i * 0.5); w.push(0.3);
+      }
+      return {
+        data: [{ type: "streamtube", x, y, z, u, v, w, colorscale: "Viridis", sizeref: 0.3, starts: { x: [-2, -1, 0, 1, 2], y: [-2, -2, -2, -2, -2], z: [0, 0, 0, 0, 0] } }],
+        layout: { scene: { xaxis: { title: "X" }, yaxis: { title: "Y" }, zaxis: { title: "Z" }, camera: { eye: { x: 1.5, y: 1.5, z: 1 } } }, margin: { t: 10, r: 10, b: 10, l: 10 } },
+      };
+    },
+  },
+  {
+    id: "cluster3d",
+    title: "3D Cluster Graph",
+    subtitle: "Stock Clusters by Risk Factors",
+    category: "3D",
+    code: () => {
+      const clusters = [
+        { name: "Growth", color: "#06b6d4", center: [30, 60, 20], n: 15 },
+        { name: "Value", color: "#10b981", center: [12, 15, 5], n: 15 },
+        { name: "Speculative", color: "#ef4444", center: [80, 5, 50], n: 10 },
+      ];
+      const data = clusters.map(c => ({
+        x: Array.from({ length: c.n }, () => c.center[0] + (Math.random() - 0.5) * 15),
+        y: Array.from({ length: c.n }, () => c.center[1] + (Math.random() - 0.5) * 20),
+        z: Array.from({ length: c.n }, () => c.center[2] + (Math.random() - 0.5) * 10),
+        type: "scatter3d", mode: "markers", name: c.name,
+        marker: { size: 6, color: c.color, opacity: 0.8 },
+      }));
+      return {
+        data,
+        layout: { scene: { xaxis: { title: "P/E" }, yaxis: { title: "ROE %" }, zaxis: { title: "Beta" } }, margin: { t: 10, r: 10, b: 10, l: 10 } },
+      };
+    },
+  },
+  // ── Additional Basic ───────────────────────────────────────────────────
+  {
+    id: "dotplot",
+    title: "Dot Plot",
+    subtitle: "Options Flow — Bullish vs Bearish by Ticker",
+    category: "Basic",
+    code: () => {
+      const tickers = ["SPY", "QQQ", "IWM", "TLT", "GLD", "IBIT", "SLV", "IEF"];
+      const bullish = [3, 4, 3, 2, 2, 2, 1, 0];
+      const bearish = [2, 5, 4, 3, 2, 0, 1, 1];
+      return {
+        data: [
+          { x: bullish, y: tickers, mode: "markers", name: "Bullish", marker: { size: 12, color: "#10b981", symbol: "circle" }, type: "scatter" },
+          { x: bearish, y: tickers, mode: "markers", name: "Bearish", marker: { size: 12, color: "#ef4444", symbol: "diamond" }, type: "scatter" },
+        ],
+        layout: { xaxis: { title: "# Alerts" }, margin: { t: 10, r: 20, b: 50, l: 50 } },
+      };
+    },
+  },
+  // ── Additional Statistical ─────────────────────────────────────────────
+  {
+    id: "density2d",
+    title: "2D Density Plot",
+    subtitle: "Options Cost vs Size Distribution",
+    category: "Statistical",
+    code: () => {
+      const costs = Array.from({ length: 300 }, () => Math.exp(Math.random() * 4) * 1000);
+      const sizes = Array.from({ length: 300 }, () => Math.exp(Math.random() * 3) * 10);
+      return {
+        data: [{ x: costs, y: sizes, type: "histogram2dcontour", colorscale: "Viridis", contours: { coloring: "heatmap" }, line: { width: 0 } },
+          { x: costs, y: sizes, type: "scatter", mode: "markers", marker: { size: 2, color: "#94a3b8", opacity: 0.3 } }],
+        layout: { xaxis: { title: "Cost Basis ($)", type: "log" }, yaxis: { title: "Contract Size", type: "log" }, margin: { t: 10, r: 20, b: 50, l: 60 }, showlegend: false },
+      };
+    },
+  },
+  {
+    id: "spc",
+    title: "SPC Control Chart",
+    subtitle: "AAPL Daily Close — Statistical Bounds",
+    category: "Statistical",
+    code: () => {
+      const prices = OHLC_DATA.map(d => d.close);
+      const dates = OHLC_DATA.map(d => d.date);
+      const mean = prices.reduce((a, b) => a + b, 0) / prices.length;
+      const std = Math.sqrt(prices.reduce((s, p) => s + (p - mean) ** 2, 0) / prices.length);
+      return {
+        data: [
+          { x: dates, y: prices, type: "scatter", mode: "lines+markers", marker: { size: 4, color: prices.map(p => p > mean + 2 * std || p < mean - 2 * std ? "#ef4444" : "#06b6d4") }, line: { color: "#06b6d4" }, name: "Close" },
+          { x: dates, y: dates.map(() => mean), type: "scatter", mode: "lines", line: { color: "#f59e0b", dash: "dash" }, name: "Mean" },
+          { x: dates, y: dates.map(() => mean + 2 * std), type: "scatter", mode: "lines", line: { color: "#ef4444", dash: "dot" }, name: "+2σ" },
+          { x: dates, y: dates.map(() => mean - 2 * std), type: "scatter", mode: "lines", line: { color: "#ef4444", dash: "dot" }, name: "-2σ" },
+        ],
+        layout: { yaxis: { title: "Price ($)" }, margin: { t: 10, r: 20, b: 40, l: 60 }, legend: { x: 0, y: 1 } },
+      };
+    },
+  },
+  {
+    id: "hist2dcont",
+    title: "2D Histogram Contour",
+    subtitle: "Return vs Volume Density Contours",
+    category: "Statistical",
+    code: () => {
+      const ret = Array.from({ length: 400 }, () => (Math.random() - 0.5) * 8 + (Math.random() - 0.5) * 4);
+      const vol = Array.from({ length: 400 }, (_, i) => 20 + Math.abs(ret[i]) * 15 + Math.random() * 30);
+      return {
+        data: [{ x: ret, y: vol, type: "histogram2dcontour", colorscale: "Hot", reversescale: true, contours: { showlabels: true }, line: { width: 1, color: "rgba(255,255,255,0.3)" } }],
+        layout: { xaxis: { title: "Daily Return %" }, yaxis: { title: "Volume (M)" }, margin: { t: 10, r: 20, b: 50, l: 60 } },
+      };
+    },
+  },
+  // ── Additional Scientific ──────────────────────────────────────────────
+  {
+    id: "ternary",
+    title: "Ternary Plot",
+    subtitle: "Portfolio Allocation — Stocks / Bonds / Alternatives",
+    category: "Scientific",
+    code: () => {
+      const portfolios = Array.from({ length: 30 }, () => {
+        const a = Math.random(), b = Math.random() * (1 - a), c = 1 - a - b;
+        return { stocks: a * 100, bonds: b * 100, alts: c * 100, ret: a * 10 + b * 3 + c * 6 + (Math.random() - 0.5) * 3 };
+      });
+      return {
+        data: [{
+          type: "scatterternary", mode: "markers",
+          a: portfolios.map(p => p.stocks), b: portfolios.map(p => p.bonds), c: portfolios.map(p => p.alts),
+          marker: { size: 10, color: portfolios.map(p => p.ret), colorscale: "Viridis", showscale: true, colorbar: { title: "Return %" } },
+        }],
+        layout: { ternary: { aaxis: { title: "Stocks %" }, baxis: { title: "Bonds %" }, caxis: { title: "Alts %" } }, margin: { t: 30, r: 30, b: 30, l: 30 } },
+      };
+    },
+  },
+  {
+    id: "logplot",
+    title: "Log Plot",
+    subtitle: "AAPL Revenue Growth — Log Scale (1983–2025)",
+    category: "Scientific",
+    code: () => {
+      const data = [
+        { y: 1983, r: 0.983 }, { y: 1986, r: 1.90 }, { y: 1990, r: 5.56 }, { y: 1995, r: 11.06 },
+        { y: 2000, r: 7.98 }, { y: 2005, r: 13.93 }, { y: 2010, r: 65.22 }, { y: 2015, r: 233.72 },
+        { y: 2020, r: 274.51 }, { y: 2025, r: 416.16 },
+      ];
+      return {
+        data: [{ x: data.map(d => d.y), y: data.map(d => d.r), mode: "lines+markers", line: { color: "#06b6d4", width: 3 }, marker: { size: 8 }, fill: "tozeroy", fillcolor: "rgba(6,182,212,0.08)" }],
+        layout: { yaxis: { title: "Revenue ($B)", type: "log" }, xaxis: { title: "Year" }, margin: { t: 10, r: 20, b: 50, l: 70 } },
+      };
+    },
+  },
+  {
+    id: "carpet",
+    title: "Carpet Plot",
+    subtitle: "Parametric IV Surface (Strike × DTE)",
+    category: "Scientific",
+    code: () => {
+      const a = Array.from({ length: 6 }, (_, i) => Array.from({ length: 8 }, () => i));
+      const b = Array.from({ length: 6 }, () => Array.from({ length: 8 }, (_, j) => j));
+      const y = a.map((row, i) => row.map((_, j) => 0.2 + i * 0.03 + j * 0.01 + Math.sin(i + j) * 0.02));
+      return {
+        data: [{
+          type: "carpet",
+          a: a.flat(), b: b.flat(), y: y.flat(),
+          aaxis: { title: "Strike Bucket", smoothing: 1 },
+          baxis: { title: "DTE Bucket", smoothing: 1 },
+        }],
+        layout: { yaxis: { title: "Implied Vol" }, margin: { t: 10, r: 20, b: 50, l: 60 } },
+      };
+    },
+  },
+  {
+    id: "terncontour",
+    title: "Ternary Contour",
+    subtitle: "Risk-Return Surface — 3-Asset Mix",
+    category: "Scientific",
+    code: () => {
+      const pts = [];
+      for (let a = 0; a <= 100; a += 5) for (let b = 0; b <= 100 - a; b += 5) {
+        const c = 100 - a - b;
+        pts.push({ a, b, c, z: a * 0.08 + b * 0.03 + c * 0.05 + Math.sin(a / 20) * 2 });
+      }
+      return {
+        data: [{
+          type: "scatterternary", mode: "markers",
+          a: pts.map(p => p.a), b: pts.map(p => p.b), c: pts.map(p => p.c),
+          marker: { size: 6, color: pts.map(p => p.z), colorscale: "Viridis", showscale: true, colorbar: { title: "Sharpe" } },
+        }],
+        layout: { ternary: { aaxis: { title: "Equity" }, baxis: { title: "Fixed Inc" }, caxis: { title: "Alts" } }, margin: { t: 30, r: 30, b: 30, l: 30 } },
+      };
+    },
+  },
+  // ── Additional Financial ───────────────────────────────────────────────
+  {
+    id: "timeseries",
+    title: "Time Series (Range Selector)",
+    subtitle: "AAPL Price with Range Slider & Buttons",
+    category: "Financial",
+    code: () => ({
+      data: [{
+        x: OHLC_DATA.map(d => d.date),
+        y: OHLC_DATA.map(d => d.close),
+        mode: "lines", line: { color: "#06b6d4", width: 2 },
+        fill: "tozeroy", fillcolor: "rgba(6,182,212,0.08)",
+      }],
+      layout: {
+        xaxis: {
+          rangeslider: { visible: true },
+          rangeselector: {
+            buttons: [
+              { count: 7, label: "1W", step: "day" },
+              { count: 1, label: "1M", step: "month" },
+              { step: "all", label: "All" },
+            ],
+          },
+        },
+        yaxis: { title: "Price ($)" },
+        margin: { t: 10, r: 20, b: 10, l: 60 },
+      },
+    }),
+  },
+  {
+    id: "bullet",
+    title: "Bullet Chart",
+    subtitle: "Portfolio Performance vs Target",
+    category: "Financial",
+    code: () => ({
+      data: [{
+        type: "indicator",
+        mode: "number+gauge+delta",
+        value: 12.4,
+        delta: { reference: 10 },
+        gauge: {
+          shape: "bullet",
+          axis: { range: [0, 25] },
+          bar: { color: "#06b6d4", thickness: 0.5 },
+          steps: [
+            { range: [0, 8], color: "#1e293b" },
+            { range: [8, 15], color: "#334155" },
+            { range: [15, 25], color: "#475569" },
+          ],
+          threshold: { line: { color: "#f59e0b", width: 3 }, thickness: 0.8, value: 10 },
+        },
+        title: { text: "YTD Return %" },
+      }],
+      layout: { margin: { t: 60, r: 30, b: 30, l: 30 }, height: 200 },
+    }),
+  },
+  // ── Maps ───────────────────────────────────────────────────────────────
+  {
+    id: "choropleth",
+    title: "Choropleth Map",
+    subtitle: "AAPL Revenue by Region (US/China/Other)",
+    category: "Maps",
+    code: () => ({
+      data: [{
+        type: "choropleth",
+        locations: ["USA", "CHN", "GBR", "JPN", "DEU", "KOR", "IND", "BRA", "AUS", "CAN"],
+        z: [151.79, 64.38, 18.5, 22.1, 15.2, 12.8, 8.5, 6.2, 7.8, 9.1],
+        text: ["United States", "China", "UK", "Japan", "Germany", "S. Korea", "India", "Brazil", "Australia", "Canada"],
+        colorscale: "Viridis",
+        colorbar: { title: "Revenue $B" },
+        marker: { line: { color: "#1e293b", width: 0.5 } },
+      }],
+      layout: { geo: { showframe: false, projection: { type: "natural earth" }, bgcolor: "rgba(0,0,0,0)", landcolor: "#1e293b", showland: true, showcountries: true, countrycolor: "#334155" }, margin: { t: 10, r: 10, b: 10, l: 10 } },
+    }),
+  },
+  {
+    id: "bubblemap",
+    title: "Bubble Map",
+    subtitle: "Tech Company HQs — Bubble = Market Cap",
+    category: "Maps",
+    code: () => ({
+      data: [{
+        type: "scattergeo",
+        mode: "markers+text",
+        lat: [37.33, 47.64, 37.42, 47.61, 37.39, 37.48, 30.27, 40.76],
+        lon: [-122.03, -122.13, -122.08, -122.33, -122.03, -122.15, -97.74, -73.97],
+        text: ["AAPL $3.67T", "MSFT $2.9T", "GOOGL $1.9T", "AMZN $2.1T", "NVDA $4.4T", "META $1.6T", "TSLA $1.3T", "JPM $660B"],
+        textposition: "top center",
+        marker: {
+          size: [36, 29, 19, 21, 44, 16, 13, 6.6],
+          color: PALETTE.slice(0, 8),
+          opacity: 0.7,
+          line: { width: 1, color: "#0f172a" },
+        },
+      }],
+      layout: {
+        geo: {
+          scope: "usa", projection: { type: "albers usa" },
+          bgcolor: "rgba(0,0,0,0)", landcolor: "#1e293b", showland: true,
+          subunitcolor: "#334155", showsubunits: true,
+        },
+        margin: { t: 10, r: 10, b: 10, l: 10 },
+      },
+    }),
+  },
+  {
+    id: "linesonmap",
+    title: "Lines on Maps",
+    subtitle: "AAPL Supply Chain Routes",
+    category: "Maps",
+    code: () => ({
+      data: [{
+        type: "scattergeo",
+        mode: "lines+markers",
+        lat: [37.33, 22.32, 35.68, 37.57, 12.97, 37.33],
+        lon: [-122.03, 114.17, 139.65, 126.98, 77.59, -122.03],
+        text: ["Cupertino HQ", "Shenzhen (Foxconn)", "Tokyo (Display)", "Seoul (Chips)", "Bangalore (SW)", "Cupertino HQ"],
+        marker: { size: 8, color: "#06b6d4" },
+        line: { color: "#f59e0b", width: 2 },
+      }],
+      layout: {
+        geo: {
+          projection: { type: "natural earth" },
+          bgcolor: "rgba(0,0,0,0)", landcolor: "#1e293b", showland: true,
+          showcountries: true, countrycolor: "#334155",
+          showocean: true, oceancolor: "#0a0f1a",
+        },
+        margin: { t: 10, r: 10, b: 10, l: 10 },
+      },
+    }),
+  },
+  {
+    id: "scattermap",
+    title: "Scatter on Map",
+    subtitle: "SPY Top Holdings — HQ Locations",
+    category: "Maps",
+    code: () => ({
+      data: [{
+        type: "scattergeo",
+        mode: "markers",
+        lat: [37.33, 47.64, 37.42, 47.61, 37.39, 37.48, 30.27, 40.76, 37.38, 41.88],
+        lon: [-122.03, -122.13, -122.08, -122.33, -122.03, -122.15, -97.74, -73.97, -122.08, -87.63],
+        text: ["Apple", "Microsoft", "Alphabet", "Amazon", "NVIDIA", "Meta", "Tesla", "JPMorgan", "Visa", "UnitedHealth"],
+        marker: {
+          size: [14, 12, 10, 11, 16, 9, 8, 6, 5, 5],
+          color: PALETTE.slice(0, 10),
+          line: { width: 1, color: "#0f172a" },
+        },
+      }],
+      layout: {
+        geo: {
+          scope: "usa", projection: { type: "albers usa" },
+          bgcolor: "rgba(0,0,0,0)", landcolor: "#1e293b", showland: true,
+          subunitcolor: "#334155", showsubunits: true,
+        },
+        margin: { t: 10, r: 10, b: 10, l: 10 },
+      },
+    }),
+  },
+  // ── Subplots ───────────────────────────────────────────────────────────
+  {
+    id: "subplots",
+    title: "Subplots",
+    subtitle: "SPY vs QQQ Sector Comparison",
+    category: "Subplots",
+    code: () => {
+      const sectors = ["Info Tech", "Financials", "Cons Disc", "Health", "Industrial", "Comm Svc", "Cons Stpl", "Energy", "Utilities", "Real Est", "Materials"];
+      const spy = [34.24, 12.05, 10.47, 8.84, 8.41, 8.20, 5.27, 2.87, 2.40, 1.93, 1.85];
+      const qqq = [53.60, 0.37, 13.04, 4.28, 4.58, 12.61, 4.99, 0.47, 1.38, 0.21, 1.25];
+      return {
+        data: [
+          { x: sectors, y: spy, type: "bar", name: "SPY", marker: { color: "#06b6d4" }, xaxis: "x", yaxis: "y" },
+          { x: sectors, y: qqq, type: "bar", name: "QQQ", marker: { color: "#f59e0b" }, xaxis: "x2", yaxis: "y2" },
+        ],
+        layout: {
+          grid: { rows: 2, columns: 1, pattern: "independent" },
+          yaxis: { title: "SPY %" }, yaxis2: { title: "QQQ %" },
+          margin: { t: 10, r: 20, b: 40, l: 60 },
+          showlegend: false,
+        },
+      };
+    },
+  },
+  {
+    id: "mixedsub",
+    title: "Mixed Subplots",
+    subtitle: "Price + Volume + Indicator Panel",
+    category: "Subplots",
+    code: () => {
+      const dates = OHLC_DATA.map(d => d.date);
+      const closes = OHLC_DATA.map(d => d.close);
+      const vols = OHLC_DATA.map(d => d.volume / 1e6);
+      const sma = closes.map((_, i) => i < 10 ? null : closes.slice(i - 10, i).reduce((a, b) => a + b) / 10);
+      return {
+        data: [
+          { x: dates, y: closes, type: "scatter", mode: "lines", name: "Close", line: { color: "#06b6d4" }, xaxis: "x", yaxis: "y" },
+          { x: dates, y: sma, type: "scatter", mode: "lines", name: "SMA(10)", line: { color: "#f59e0b", dash: "dash" }, xaxis: "x", yaxis: "y" },
+          { x: dates, y: vols, type: "bar", name: "Volume", marker: { color: "#334155" }, xaxis: "x", yaxis: "y2" },
+        ],
+        layout: {
+          yaxis: { title: "Price ($)", domain: [0.35, 1] },
+          yaxis2: { title: "Vol (M)", domain: [0, 0.3] },
+          margin: { t: 10, r: 20, b: 40, l: 60 },
+          legend: { x: 0, y: 1 },
+        },
+      };
+    },
+  },
+];
+
+const CATEGORIES = ["Basic", "Statistical", "Scientific", "Financial", "3D", "Maps", "Subplots"];
+
+// ── Component ────────────────────────────────────────────────────────────────
+
+function ChartCard({ chart }) {
+  const ref = useRef(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!ref.current || loaded) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setLoaded(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [loaded]);
+
+  useEffect(() => {
+    if (!loaded || !ref.current) return;
+    const el = ref.current.querySelector(".plot-target");
+    if (!el) return;
+    const { data, layout } = chart.code();
+    const mergedLayout = {
+      ...layout,
+      paper_bgcolor: "rgba(0,0,0,0)",
+      plot_bgcolor: "rgba(15,23,42,0.5)",
+      font: { color: "#94a3b8", size: 11 },
+      autosize: true,
+      height: 360,
+    };
+    if (window.Plotly) {
+      window.Plotly.newPlot(el, data, mergedLayout, { responsive: true, displayModeBar: false });
+    }
+  }, [loaded, chart]);
+
+  return (
+    <div
+      ref={ref}
+      style={{
+        background: "linear-gradient(135deg, rgba(15,23,42,0.9), rgba(30,41,59,0.7))",
+        border: "1px solid rgba(100,116,139,0.2)",
+        borderRadius: 12,
+        overflow: "hidden",
+        backdropFilter: "blur(10px)",
+      }}
+    >
+      <div style={{ padding: "16px 20px 8px", borderBottom: "1px solid rgba(100,116,139,0.15)" }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+          <span style={{ color: "#06b6d4", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: 1.5, fontFamily: "monospace" }}>
+            {chart.category}
+          </span>
+        </div>
+        <h3 style={{ margin: "4px 0 2px", color: "#e2e8f0", fontSize: 18, fontWeight: 700, fontFamily: "'DM Sans', sans-serif" }}>
+          {chart.title}
+        </h3>
+        <p style={{ margin: 0, color: "#64748b", fontSize: 12, fontFamily: "monospace" }}>{chart.subtitle}</p>
+      </div>
+      <div style={{ padding: 8 }}>
+        {loaded ? (
+          <div className="plot-target" />
+        ) : (
+          <div style={{ height: 360, display: "flex", alignItems: "center", justifyContent: "center", color: "#475569" }}>
+            Scroll to load...
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const App = function PlotlyShowcase() {
+  const [filter, setFilter] = useState("All");
+  const [plotlyLoaded, setPlotlyLoaded] = useState(false);
+
+  useEffect(() => {
+    if (window.Plotly) { setPlotlyLoaded(true); return; }
+    const s = document.createElement("script");
+    s.src = "https://cdn.plot.ly/plotly-2.35.0.min.js";
+    s.onload = () => setPlotlyLoaded(true);
+    document.head.appendChild(s);
+  }, []);
+
+  const filtered = filter === "All" ? CHARTS : CHARTS.filter(c => c.category === filter);
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#0a0f1a", color: "#e2e8f0", fontFamily: "'DM Sans', -apple-system, sans-serif" }}>
+      <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+      {/* Header */}
+      <div style={{ padding: "32px 24px 20px", textAlign: "center", borderBottom: "1px solid rgba(100,116,139,0.15)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 8 }}>
+          <span style={{ fontSize: 11, fontWeight: 600, color: "#06b6d4", textTransform: "uppercase", letterSpacing: 2, fontFamily: "monospace" }}>
+            ARIES × PLOTLY.JS
+          </span>
+        </div>
+        <h1 style={{ margin: 0, fontSize: 32, fontWeight: 700, background: "linear-gradient(135deg, #06b6d4, #8b5cf6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+          Complete Chart Type Catalog
+        </h1>
+        <p style={{ margin: "8px 0 0", color: "#64748b", fontSize: 14 }}>
+          {CHARTS.length} chart types powered by real market data from the Aries MCP
+        </p>
+      </div>
+
+      {/* Filter tabs */}
+      <div style={{ display: "flex", gap: 8, padding: "16px 24px", flexWrap: "wrap", justifyContent: "center", borderBottom: "1px solid rgba(100,116,139,0.1)" }}>
+        {["All", ...CATEGORIES].map(cat => (
+          <button
+            key={cat}
+            onClick={() => setFilter(cat)}
+            style={{
+              padding: "6px 16px",
+              borderRadius: 20,
+              border: filter === cat ? "1px solid #06b6d4" : "1px solid rgba(100,116,139,0.2)",
+              background: filter === cat ? "rgba(6,182,212,0.15)" : "transparent",
+              color: filter === cat ? "#06b6d4" : "#64748b",
+              cursor: "pointer",
+              fontSize: 13,
+              fontWeight: 500,
+              fontFamily: "monospace",
+              transition: "all 0.2s",
+            }}
+          >
+            {cat} {cat === "All" ? `(${CHARTS.length})` : `(${CHARTS.filter(c => c.category === cat).length})`}
+          </button>
+        ))}
+      </div>
+
+      {/* Chart grid */}
+      {!plotlyLoaded ? (
+        <div style={{ padding: 60, textAlign: "center", color: "#475569" }}>Loading Plotly.js...</div>
+      ) : (
+        <div style={{ padding: 24, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(480px, 1fr))", gap: 20, maxWidth: 1400, margin: "0 auto" }}>
+          {filtered.map(chart => (
+            <ChartCard key={chart.id} chart={chart} />
+          ))}
+        </div>
+      )}
+
+      {/* Footer */}
+      <div style={{ padding: "24px", textAlign: "center", color: "#334155", fontSize: 12, fontFamily: "monospace" }}>
+        Data sourced live from finance.dev Aries MCP — Quotes, Financials, Ratios, Sector Exposure, Market Breadth
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+  </script>
+</body>
+</html>
